@@ -15,8 +15,11 @@ export function QrScannerPanel({ onDetected, onClose, busy }) {
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const rafRef = useRef(null);
+  const onDetectedRef = useRef(onDetected);
+  onDetectedRef.current = onDetected;
 
   const [cameraActive, setCameraActive] = useState(false);
+  const [startingCamera, setStartingCamera] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [manualId, setManualId] = useState('');
 
@@ -29,58 +32,113 @@ export function QrScannerPanel({ onDetected, onClose, busy }) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
     setCameraActive(false);
+    setStartingCamera(false);
   };
 
   useEffect(() => {
     return () => stopCamera();
   }, []);
 
+  useEffect(() => {
+    if (!cameraActive || !streamRef.current) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    let cancelled = false;
+    video.srcObject = streamRef.current;
+    video.setAttribute('playsinline', 'true');
+
+    const scanFrame = () => {
+      if (cancelled || !videoRef.current || !canvasRef.current || !streamRef.current) {
+        return;
+      }
+      const vid = videoRef.current;
+      if (vid.readyState >= vid.HAVE_CURRENT_DATA && vid.videoWidth > 0) {
+        const canvas = canvasRef.current;
+        canvas.width = vid.videoWidth;
+        canvas.height = vid.videoHeight;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imgData.data, imgData.width, imgData.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+        if (code?.data) {
+          stopCamera();
+          onDetectedRef.current(code.data);
+          return;
+        }
+      }
+      rafRef.current = requestAnimationFrame(scanFrame);
+    };
+
+    video
+      .play()
+      .then(() => {
+        if (!cancelled) {
+          rafRef.current = requestAnimationFrame(scanFrame);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          stopCamera();
+          setCameraError(
+            'Could not start camera preview. Please allow camera permission or upload a pass image.'
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [cameraActive]);
+
+  async function requestCameraStream() {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+    } catch {
+      return navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false,
+      });
+    }
+  }
+
   async function startCamera() {
     setCameraError('');
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Camera API is not supported in this browser. Upload a pass image or enter Pass ID below.');
+      setCameraError(
+        'Camera API requires HTTPS or is not supported in this browser. Upload a pass image or enter Pass ID below.'
+      );
       return;
     }
 
+    setStartingCamera(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
+      const stream = await requestCameraStream();
       streamRef.current = stream;
       setCameraActive(true);
-
-      const video = videoRef.current;
-      if (!video) return;
-      video.srcObject = stream;
-      await video.play();
-
-      const scanFrame = () => {
-        if (!videoRef.current || !canvasRef.current || !streamRef.current) return;
-        const vid = videoRef.current;
-        if (vid.readyState === vid.HAVE_ENOUGH_DATA) {
-          const canvas = canvasRef.current;
-          canvas.width = vid.videoWidth;
-          canvas.height = vid.videoHeight;
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(imgData.data, imgData.width, imgData.height, {
-            inversionAttempts: 'dontInvert',
-          });
-          if (code?.data) {
-            stopCamera();
-            onDetected(code.data);
-            return;
-          }
-        }
-        rafRef.current = requestAnimationFrame(scanFrame);
-      };
-
-      rafRef.current = requestAnimationFrame(scanFrame);
+      setStartingCamera(false);
     } catch {
       stopCamera();
-      setCameraError('Could not access camera. Allow camera permission, upload a pass image, or enter Pass ID.');
+      setCameraError(
+        'Could not access camera. Allow camera permission in browser settings, upload a pass image, or enter Pass ID.'
+      );
     }
   }
 
@@ -104,7 +162,9 @@ export function QrScannerPanel({ onDetected, onClose, busy }) {
           stopCamera();
           onDetected(code.data);
         } else {
-          setCameraError('No QR code found in that image. Try a clearer pass image or enter the Pass ID.');
+          setCameraError(
+            'No QR code found in that image. Try a clearer pass image or enter the Pass ID.'
+          );
         }
       } finally {
         URL.revokeObjectURL(url);
@@ -149,10 +209,10 @@ export function QrScannerPanel({ onDetected, onClose, busy }) {
             type="button"
             className="btn scanner-btn"
             onClick={startCamera}
-            disabled={busy}
+            disabled={busy || startingCamera}
           >
             <Camera size={16} strokeWidth={2.2} />
-            <span>Open Camera</span>
+            <span>{startingCamera ? 'Opening Camera...' : 'Open Camera'}</span>
           </button>
         ) : (
           <button
@@ -180,7 +240,7 @@ export function QrScannerPanel({ onDetected, onClose, busy }) {
 
       {cameraActive && (
         <div className="video-frame">
-          <video ref={videoRef} playsInline muted />
+          <video ref={videoRef} autoPlay playsInline muted />
           <div className="scan-reticle" aria-hidden="true" />
         </div>
       )}
