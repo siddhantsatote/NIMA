@@ -25,6 +25,6 @@ export async function fetchApi(path, options = {}) {
   return response.json();
 }
 
-export function getHealthStatus() {
-  return fetchApi('/api/health');
+export function getHealthStatus(warm = false) {
+  return fetchApi(warm ? '/api/health?warm=1' : '/api/health');
 }

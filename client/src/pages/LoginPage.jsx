@@ -19,7 +19,7 @@ export function LoginPage({ onComplete }) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    getHealthStatus().catch(() => {});
+    getHealthStatus(true).catch(() => {});
   }, []);
 
   async function handleSubmit(e) {

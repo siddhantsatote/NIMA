@@ -59,12 +59,10 @@ async function createRegistration(req, res, type) {
 
   const existing = await db
     .collection(COLLECTION)
-    .where('type', '==', type)
     .where('email', '==', cleanEmail)
-    .limit(1)
     .get();
 
-  if (!existing.empty) {
+  if (existing.docs.some((doc) => doc.data()?.type === type)) {
     return res.status(409).json({
       error: `This email is already registered as ${type === 'Exhibitor' ? 'an exhibitor' : 'an attendee'}.`,
     });
@@ -120,16 +118,17 @@ router.post('/login', async (req, res, next) => {
 
     const snapshot = await db
       .collection(COLLECTION)
-      .where('type', '==', 'Exhibitor')
       .where('email', '==', cleanEmail)
-      .limit(1)
       .get();
 
-    if (snapshot.empty) {
+    const exhibitorDoc = snapshot.docs.find(
+      (doc) => doc.data()?.type === 'Exhibitor'
+    );
+
+    if (!exhibitorDoc) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    const exhibitorDoc = snapshot.docs[0];
     const docData = exhibitorDoc.data();
     if (!verifyPassword(password, docData.passwordHash)) {
       return res.status(401).json({ error: 'Invalid email or password.' });
