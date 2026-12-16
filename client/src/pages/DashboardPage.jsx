@@ -38,15 +38,27 @@ function formatScanTime(isoDate) {
   });
 }
 
-export function DashboardPage({ user, isDemo, onViewPass, onLogout }) {
-  const [scans, setScans] = useState([]);
-  const [loading, setLoading] = useState(true);
+export function DashboardPage({
+  user,
+  initialScans,
+  isDemo,
+  onViewPass,
+  onLogout,
+}) {
+  const [scans, setScans] = useState(() => initialScans || []);
+  const [loading, setLoading] = useState(() => !Array.isArray(initialScans));
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [latestScan, setLatestScan] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (Array.isArray(initialScans)) {
+      setScans(initialScans);
+      setLoading(false);
+      return;
+    }
+
     let active = true;
     setLoading(true);
     fetchExhibitorScans(user.id, isDemo)
@@ -63,7 +75,7 @@ export function DashboardPage({ user, isDemo, onViewPass, onLogout }) {
     return () => {
       active = false;
     };
-  }, [user.id, isDemo]);
+  }, [user.id, isDemo, initialScans]);
 
   async function handleScanDetected(qrData) {
     setError('');

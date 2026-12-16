@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   Mail,
 } from 'lucide-react';
 import { FullscreenLayout } from '../components/FullscreenLayout.jsx';
+import { getHealthStatus } from '../services/api.js';
 import { loginExhibitor } from '../services/registrationService.js';
 
 export function LoginPage({ onComplete }) {
@@ -16,6 +17,10 @@ export function LoginPage({ onComplete }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    getHealthStatus().catch(() => {});
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();

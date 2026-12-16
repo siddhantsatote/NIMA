@@ -129,12 +129,19 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    const docData = snapshot.docs[0].data();
+    const exhibitorDoc = snapshot.docs[0];
+    const docData = exhibitorDoc.data();
     if (!verifyPassword(password, docData.passwordHash)) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    return res.json({ user: toPublicUser(docData) });
+    const scansSnapshot = await exhibitorDoc.ref
+      .collection('scans')
+      .orderBy('scannedAt', 'desc')
+      .get();
+    const scans = scansSnapshot.docs.map((doc) => doc.data());
+
+    return res.json({ user: toPublicUser(docData), scans });
   } catch (err) {
     next(err);
   }

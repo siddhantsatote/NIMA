@@ -79,7 +79,14 @@ async function loginLocally(emailInput, password) {
   }
 
   const { hash: _omitted, ...publicUser } = found;
-  return { user: publicUser, isDemo: true };
+  let scans = [];
+  try {
+    const map = JSON.parse(localStorage.getItem('nima-demo-scans')) || {};
+    if (Array.isArray(map[publicUser.id])) scans = map[publicUser.id];
+  } catch {
+    scans = [];
+  }
+  return { user: publicUser, scans, isDemo: true };
 }
 
 export async function registerAttendee(payload) {
@@ -118,7 +125,7 @@ export async function loginExhibitor({ email, password }) {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    return { user: data.user, isDemo: false };
+    return { user: data.user, scans: data.scans || [], isDemo: false };
   } catch (err) {
     if (shouldFallbackToDemo(err)) {
       return loginLocally(email, password);

@@ -64,6 +64,7 @@ export default function App() {
       return (
         <DashboardPage
           user={session.user}
+          initialScans={session.scans}
           isDemo={session.isDemo}
           onViewPass={() => {
             window.location.hash = 'pass';

@@ -59,5 +59,8 @@ firebaseApp = initFirebaseAdmin();
 export const isFirebaseConfigured = Boolean(firebaseApp);
 export const firebaseInitError = firebaseError;
 export const db = firebaseApp ? admin.firestore() : null;
+if (db) {
+  db.settings({ preferRest: true });
+}
 export const auth = firebaseApp ? admin.auth() : null;
 export default admin;
