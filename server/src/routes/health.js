@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { isFirebaseConfigured } from '../config/firebase.js';
+import { firebaseInitError, isFirebaseConfigured } from '../config/firebase.js';
 
 const router = Router();
 
@@ -8,6 +8,7 @@ router.get('/', (_req, res) => {
     status: 'ok',
     service: 'nima-registration-server',
     firebaseAdminConnected: isFirebaseConfigured,
+    ...(firebaseInitError ? { firebaseInitError } : {}),
     timestamp: new Date().toISOString(),
   });
 });
