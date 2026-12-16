@@ -27,7 +27,13 @@ async function hashLocalPassword(value) {
 }
 
 export function shouldFallbackToDemo(err) {
-  return err?.name === 'TypeError' || err?.status === 503 || err?.status >= 500;
+  if (import.meta.env.PROD) {
+    return false;
+  }
+  return (
+    err?.name === 'TypeError' ||
+    (err?.status === 503 && err?.code === 'FIREBASE_NOT_CONFIGURED')
+  );
 }
 
 async function registerLocally(payload, type) {
