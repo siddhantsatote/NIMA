@@ -4,6 +4,7 @@ import cors from 'cors';
 import healthRoutes from './routes/health.js';
 import registrationRoutes from './routes/registrations.js';
 import exhibitorRoutes from './routes/exhibitor.js';
+import entryRoutes from './routes/entry.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -19,6 +20,7 @@ app.get('/', (_req, res) => {
 app.use('/api/health', healthRoutes);
 app.use('/api/registrations', registrationRoutes);
 app.use('/api/exhibitor', exhibitorRoutes);
+app.use('/api/entry', entryRoutes);
 
 app.use(errorHandler);
 

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import { AttendeePage } from './pages/AttendeePage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
+import { EntryLoginPage } from './pages/EntryLoginPage.jsx';
+import { EntryScannerPage } from './pages/EntryScannerPage.jsx';
 import { ExhibitorPage } from './pages/ExhibitorPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
@@ -13,30 +16,34 @@ const VALID_VIEWS = new Set([
   'login',
   'pass',
   'dashboard',
+  'entry-login',
+  'entry-scanner',
 ]);
 
-function getRouteFromHash(sessionUser) {
+function getRouteFromHash(sessionUser, entrySession) {
   const hash = window.location.hash.slice(1);
   if (!VALID_VIEWS.has(hash)) return 'home';
   if (hash === 'pass' && !sessionUser) return 'home';
   if (hash === 'dashboard' && sessionUser?.type !== 'Exhibitor') return 'home';
+  if (hash === 'entry-scanner' && !entrySession?.token) return 'entry-login';
   return hash;
 }
 
 export default function App() {
   const [session, setSession] = useState(null);
-  const [view, setView] = useState(() => getRouteFromHash(null));
+  const [entrySession, setEntrySession] = useState(null);
+  const [view, setView] = useState(() => getRouteFromHash(null, null));
 
   useEffect(() => {
     const syncRoute = () => {
-      setView(getRouteFromHash(session?.user));
+      setView(getRouteFromHash(session?.user, entrySession));
       window.scrollTo(0, 0);
     };
 
     syncRoute();
     window.addEventListener('hashchange', syncRoute);
     return () => window.removeEventListener('hashchange', syncRoute);
-  }, [session]);
+  }, [session, entrySession]);
 
   function handleRegistrationComplete(result) {
     setSession(result);
@@ -53,15 +60,29 @@ export default function App() {
     window.location.hash = 'home';
   }
 
+  function handleEntryLogin(result) {
+    setEntrySession(result);
+    window.location.hash = 'entry-scanner';
+  }
+
+  function handleEntryLogout() {
+    setEntrySession(null);
+    window.location.hash = 'home';
+  }
+
+  let page;
   switch (view) {
     case 'attendee':
-      return <AttendeePage onComplete={handleRegistrationComplete} />;
+      page = <AttendeePage onComplete={handleRegistrationComplete} />;
+      break;
     case 'exhibitor':
-      return <ExhibitorPage onComplete={handleRegistrationComplete} />;
+      page = <ExhibitorPage onComplete={handleRegistrationComplete} />;
+      break;
     case 'login':
-      return <LoginPage onComplete={handleExhibitorLogin} />;
+      page = <LoginPage onComplete={handleExhibitorLogin} />;
+      break;
     case 'dashboard':
-      return (
+      page = (
         <DashboardPage
           user={session.user}
           initialScans={session.scans}
@@ -72,8 +93,9 @@ export default function App() {
           onLogout={handleLogout}
         />
       );
+      break;
     case 'pass':
-      return (
+      page = (
         <PassPage
           user={session.user}
           isDemo={session.isDemo}
@@ -86,7 +108,38 @@ export default function App() {
           }
         />
       );
+      break;
+    case 'entry-login':
+      page = <EntryLoginPage onComplete={handleEntryLogin} />;
+      break;
+    case 'entry-scanner':
+      page = (
+        <EntryScannerPage
+          session={entrySession}
+          onLogout={handleEntryLogout}
+        />
+      );
+      break;
     default:
-      return <HomePage />;
+      page = <HomePage />;
+      break;
   }
+
+  const showEntryFab = view !== 'entry-login' && view !== 'entry-scanner';
+
+  return (
+    <>
+      {page}
+      {showEntryFab && (
+        <a
+          href={entrySession?.token ? '#entry-scanner' : '#entry-login'}
+          className="entry-fab"
+          aria-label="Open Entry Gate Scanner"
+        >
+          <ShieldCheck size={16} strokeWidth={2.2} />
+          <span>Entry Scan</span>
+        </a>
+      )}
+    </>
+  );
 }

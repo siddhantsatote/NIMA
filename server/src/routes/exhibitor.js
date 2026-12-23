@@ -1,19 +1,10 @@
 import { Router } from 'express';
 import { db } from '../config/firebase.js';
 import { requireFirebase } from '../middleware/requireFirebase.js';
+import { buildScanRecord, extractPassId } from '../utils/passHelpers.js';
 
 const router = Router();
 const COLLECTION = 'registrations';
-
-function extractPassId(rawInput) {
-  const trimmed = String(rawInput || '').trim();
-  if (!trimmed) return '';
-  if (trimmed.includes('|')) {
-    const parts = trimmed.split('|').map((p) => p.trim()).filter(Boolean);
-    return parts[parts.length - 1] || '';
-  }
-  return trimmed;
-}
 
 router.use(requireFirebase);
 
@@ -54,18 +45,7 @@ router.post('/scan', async (req, res, next) => {
       });
     }
 
-    const attendee = attendeeSnap.data();
-    const scanRecord = {
-      passId: attendee.id || passId,
-      name: attendee.name || '',
-      email: attendee.email || '',
-      phone: attendee.phone || '',
-      org: attendee.org || '',
-      role: attendee.role || '',
-      type: attendee.type || 'Visitor',
-      registeredDate: attendee.date || '',
-      scannedAt: new Date().toISOString(),
-    };
+    const scanRecord = buildScanRecord(attendeeSnap.data(), passId);
 
     await db
       .collection(COLLECTION)
