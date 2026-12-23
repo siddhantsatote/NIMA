@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { AdminDashboardPage } from './pages/AdminDashboardPage.jsx';
+import { AdminLoginPage } from './pages/AdminLoginPage.jsx';
 import { AttendeePage } from './pages/AttendeePage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { EntryLoginPage } from './pages/EntryLoginPage.jsx';
@@ -18,6 +20,9 @@ const VALID_VIEWS = new Set([
   'dashboard',
   'entry-login',
   'entry-scanner',
+  'admin',
+  'admin-login',
+  'admin-dashboard',
 ]);
 
 function getRouteFromHash(sessionUser, entrySession) {
@@ -26,6 +31,9 @@ function getRouteFromHash(sessionUser, entrySession) {
   if (hash === 'pass' && !sessionUser) return 'home';
   if (hash === 'dashboard' && sessionUser?.type !== 'Exhibitor') return 'home';
   if (hash === 'entry-scanner' && !entrySession?.token) return 'entry-login';
+  if (hash === 'admin' || hash === 'admin-dashboard') {
+    return entrySession?.token ? 'admin-dashboard' : 'admin-login';
+  }
   return hash;
 }
 
@@ -65,7 +73,12 @@ export default function App() {
     window.location.hash = 'entry-scanner';
   }
 
-  function handleEntryLogout() {
+  function handleAdminLogin(result) {
+    setEntrySession(result);
+    window.location.hash = 'admin-dashboard';
+  }
+
+  function handleAdminLogout() {
     setEntrySession(null);
     window.location.hash = 'home';
   }
@@ -116,7 +129,18 @@ export default function App() {
       page = (
         <EntryScannerPage
           session={entrySession}
-          onLogout={handleEntryLogout}
+          onLogout={handleAdminLogout}
+        />
+      );
+      break;
+    case 'admin-login':
+      page = <AdminLoginPage onComplete={handleAdminLogin} />;
+      break;
+    case 'admin-dashboard':
+      page = (
+        <AdminDashboardPage
+          session={entrySession}
+          onLogout={handleAdminLogout}
         />
       );
       break;
@@ -125,7 +149,11 @@ export default function App() {
       break;
   }
 
-  const showEntryFab = view !== 'entry-login' && view !== 'entry-scanner';
+  const showEntryFab =
+    view !== 'entry-login' &&
+    view !== 'entry-scanner' &&
+    view !== 'admin-login' &&
+    view !== 'admin-dashboard';
 
   return (
     <>

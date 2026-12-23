@@ -68,6 +68,7 @@ async function createRegistration(req, res, type) {
     });
   }
 
+  const passId = createPassId();
   const record = {
     type,
     email: cleanEmail,
@@ -76,7 +77,8 @@ async function createRegistration(req, res, type) {
     org: cleanOrg,
     role: String(role),
     stall: type === 'Exhibitor' ? String(stall || '') : '',
-    id: createPassId(),
+    id: passId,
+    qrData: `NIMA|NIMA POWER 2026|${passId}`,
     date: formatRegistrationDate(),
     createdAt: new Date().toISOString(),
   };

@@ -1,59 +1,17 @@
-import crypto from 'node:crypto';
 import { Router } from 'express';
 import { db } from '../config/firebase.js';
+import {
+  ADMIN_PASS,
+  ADMIN_USER,
+  requireAdminAuth,
+  signAdminToken,
+} from '../middleware/entryAuth.js';
 import { requireFirebase } from '../middleware/requireFirebase.js';
 import { buildScanRecord, extractPassId } from '../utils/passHelpers.js';
 
 const router = Router();
 const REGISTRATIONS_COLLECTION = 'registrations';
 const ENTRY_SCANS_COLLECTION = 'entry_scans';
-
-const ADMIN_USER = process.env.ENTRY_ADMIN_USER || 'admin';
-const ADMIN_PASS = process.env.ENTRY_ADMIN_PASS || 'admin123';
-const TOKEN_SECRET =
-  process.env.ENTRY_AUTH_SECRET ||
-  process.env.FIREBASE_PRIVATE_KEY ||
-  'nima-power-2026-entry-secret';
-
-function signEntryToken(username) {
-  const payload = Buffer.from(
-    JSON.stringify({ username, iat: Date.now() })
-  ).toString('base64url');
-  const sig = crypto
-    .createHmac('sha256', TOKEN_SECRET)
-    .update(payload)
-    .digest('base64url');
-  return `${payload}.${sig}`;
-}
-
-function verifyEntryToken(token) {
-  if (!token || !token.includes('.')) return null;
-  const [payload, sig] = token.split('.');
-  const expected = crypto
-    .createHmac('sha256', TOKEN_SECRET)
-    .update(payload)
-    .digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expBuf = Buffer.from(expected);
-  if (sigBuf.length !== expBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
-  try {
-    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-  } catch {
-    return null;
-  }
-}
-
-function requireEntryAuth(req, res, next) {
-  const authHeader = String(req.headers.authorization || '');
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const decoded = verifyEntryToken(token);
-  if (!decoded) {
-    return res.status(401).json({ error: 'Entry gate login required.' });
-  }
-  req.entryAdmin = decoded;
-  next();
-}
 
 router.use(requireFirebase);
 
@@ -66,7 +24,7 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid admin username or password.' });
     }
 
-    const token = signEntryToken(username);
+    const token = signAdminToken(username);
     const snapshot = await db
       .collection(ENTRY_SCANS_COLLECTION)
       .orderBy('scannedAt', 'desc')
@@ -87,7 +45,7 @@ router.post('/login', async (req, res, next) => {
   }
 });
 
-router.get('/scans', requireEntryAuth, async (_req, res, next) => {
+router.get('/scans', requireAdminAuth, async (_req, res, next) => {
   try {
     const snapshot = await db
       .collection(ENTRY_SCANS_COLLECTION)
@@ -104,7 +62,7 @@ router.get('/scans', requireEntryAuth, async (_req, res, next) => {
   }
 });
 
-router.post('/scan', requireEntryAuth, async (req, res, next) => {
+router.post('/scan', requireAdminAuth, async (req, res, next) => {
   try {
     const passId = extractPassId(req.body?.qrData).toUpperCase();
     if (!passId) {
